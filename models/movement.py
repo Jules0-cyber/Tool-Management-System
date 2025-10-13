@@ -1,4 +1,5 @@
 from datetime import datetime
+
 from database import db
 
 
@@ -11,7 +12,7 @@ class Movement(db.Model):
 
     description = db.Column(db.Text)
 
-    tool_unit_id = db.Column(db.Integer, db.ForeignKey("tool_units.id"), nullable=False)
+    tool_unit_id = db.Column(db.Integer, db.ForeignKey("tool_units.id"), nullable=True)
     user_id = db.Column(db.Integer, db.ForeignKey("users.id"), nullable=False)
 
     tool_unit = db.relationship("ToolUnit")

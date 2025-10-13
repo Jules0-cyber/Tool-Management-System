@@ -1,101 +1,119 @@
 from flask import Blueprint, render_template, request, redirect, url_for, flash
+from flask_login import login_required, current_user
+
 from database import db
-from models import ToolType, Category, ToolUnit
+from models import Category, ToolType, ToolUnit, Movement
+from utils import role_required, password_required
 
-tool_type_bp = Blueprint('tool_type', __name__)
+tool_type_bp = Blueprint('tool_type', __name__, url_prefix='/tools', template_folder='templates')
 
 
-@tool_type_bp.route('/tools')
+@tool_type_bp.route('/')
+@login_required
+@password_required
 def list_tools():
     tools = ToolType.query.all()
-    return render_template('tools/list.html', tools=tools)
+    categories = Category.query.all()
+
+    if current_user.role == 'empleado':
+        available = {
+            tool.id: ToolUnit.query.filter_by(tool_type_id=tool.id, state='disponible').count()
+            for tool in tools
+        }
+        return render_template('tool_type/inventory.html', tools=tools, available=available, role=current_user.role)
+
+    return render_template('tool_type/index.html', tools=tools, categories=categories, role=current_user.role)
 
 
-@tool_type_bp.route('/tools/create', methods=['GET', 'POST'])
+@tool_type_bp.route('/create', methods=['POST'])
+@login_required
+@password_required
+@role_required('admin', 'almacenista')
 def create_tool():
-    categories = Category.query.all()
+    code = request.form.get('code')
+    name = request.form.get('name')
+    description = request.form.get('description') or ''
+    category_id = request.form.get('category_id')
+    cuantity = request.form.get('cuantity', type=int)
 
-    if request.method == 'POST':
-        code = request.form['code']
-        name = request.form['name']
-        description = request.form.get('description')
-        category_id = int(request.form['category_id'])
-        stock_max = int(request.form.get('stock_max', 0))
+    if not all([name, code, category_id]):
+        flash("Todos los campos son obligatorios.", "warning")
+        return redirect(url_for('tool_type.list_tools'))
 
-        new_tool = ToolType(
-            code=code,
-            name=name,
-            description=description,
-            category_id=category_id,
-            stock_max=stock_max
-        )
-        db.session.add(new_tool)
-        db.session.flush()
+    if ToolType.query.filter_by(code=code).first():
+        flash("Ya existe una herramienta con ese código.", "danger")
+        return redirect(url_for('tool_type.list_tools'))
 
-        for _ in range(stock_max):
-            unit = ToolUnit(tool_type_id=new_tool.id, state="disponible")
+    tool = ToolType(code=code, name=name, description=description, category_id=category_id)
+    db.session.add(tool)
+    db.session.commit()
+
+    db.session.add(Movement(
+        action="creación herramienta",
+        description=f"'{name}' creada por {current_user.name}",
+        user_id=current_user.id
+    ))
+    db.session.commit()
+    
+    if cuantity and cuantity > 0:
+        created_units = []
+        for _ in range(cuantity):
+            unit = ToolUnit(tool_type_id=tool.id, state='disponible')
             db.session.add(unit)
+            db.session.flush()
+            created_units.append(unit)
+
+            db.session.add(Movement(
+                action="creación unidad",
+                description=f"Unidad {unit.id} creada para herramienta '{tool.name}' por {current_user.name}",
+                user_id=current_user.id,
+                tool_unit_id=unit.id
+            ))
 
         db.session.commit()
-        flash("Herramienta creada correctamente con sus unidades iniciales.", "success")
-        return redirect(url_for('tool_type.list_tools'))
 
-    return render_template('tools/create.html', categories=categories)
-
-
-@tool_type_bp.route('/tools/edit/<int:id>', methods=['GET', 'POST'])
-def edit_tool(id):
-    tool = ToolType.query.get_or_404(id)
-    categories = Category.query.all()
-
-    if request.method == 'POST':
-        tool.code = request.form['code']
-        tool.name = request.form['name']
-        tool.description = request.form.get('description')
-        tool.category_id = int(request.form['category_id'])
-        db.session.commit()
-        flash("Herramienta modificada correctamente.", "success")
-        return redirect(url_for('tool_type.list_tools'))
-
-    return render_template('tools/edit.html', tool=tool, categories=categories)
+    flash("Herramienta creada correctamente.", "success")
+    return redirect(url_for('tool_type.list_tools'))
 
 
-@tool_type_bp.route('/tools/<int:id>/add_units', methods=['GET', 'POST'])
-def add_units(id):
-    tool = ToolType.query.get_or_404(id)
+@tool_type_bp.route('/<int:tool_id>/edit', methods=['POST'])
+@login_required
+@password_required
+@role_required('admin', 'almacenista')
+def edit_tool(tool_id):
+    tool = ToolType.query.get_or_404(tool_id)
+    tool.code = request.form.get('code')
+    tool.name = request.form.get('name')
+    tool.description = request.form.get('description') or ''
+    tool.category_id = request.form.get('category_id')
+    db.session.commit()
 
-    if request.method == 'POST':
-        quantity = int(request.form.get('quantity', 0))
-        if quantity <= 0:
-            flash("La cantidad debe ser mayor que cero.", "warning")
-            return redirect(url_for('tool_type.add_units', id=id))
+    db.session.add(Movement(
+        action="edición herramienta",
+        description=f"'{tool.name}' editada por {current_user.name}",
+        user_id=current_user.id
+    ))
+    db.session.commit()
 
-        for _ in range(quantity):
-            unit = ToolUnit(tool_type_id=tool.id, state="disponible")
-            db.session.add(unit)
-
-        tool.stock_max += quantity
-        db.session.commit()
-
-        flash(f"Se añadieron {quantity} unidades a {tool.name}.", "success")
-        return redirect(url_for('tool_type.list_tools'))
-
-    return render_template('tools/add_units.html', tool=tool)
+    flash("Herramienta actualizada correctamente.", "success")
+    return redirect(url_for('tool_type.list_tools'))
 
 
-@tool_type_bp.route('/tools/delete/<int:id>', methods=['POST'])
-def delete_tool(id):
-    tool = ToolType.query.get_or_404(id)
-
-    active_units = [u for u in tool.units if u.state != "disponible"]
-    if active_units:
-        flash("No se puede eliminar la herramienta porque tiene unidades no disponibles.", "warning")
-        return redirect(url_for('tool_type.list_tools'))
-
-    for unit in tool.units:
-        db.session.delete(unit)
-
+@tool_type_bp.route('/<int:tool_id>/delete', methods=['POST'])
+@login_required
+@password_required
+@role_required('admin', 'almacenista')
+def delete_tool(tool_id):
+    tool = ToolType.query.get_or_404(tool_id)
     db.session.delete(tool)
     db.session.commit()
-    flash("Herramienta y unidades eliminadas correctamente.", "success")
+
+    db.session.add(Movement(
+        action="eliminación herramienta",
+        description=f"'{tool.name}' eliminada por {current_user.name}",
+        user_id=current_user.id
+    ))
+    db.session.commit()
+
+    flash("Herramienta eliminada correctamente.", "success")
     return redirect(url_for('tool_type.list_tools'))

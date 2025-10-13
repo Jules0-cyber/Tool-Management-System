@@ -1,0 +1,57 @@
+{% extends 'base.html' %}
+{% block title %}Inventario de Herramientas{% endblock %}
+{% block content %}
+
+<div class="d-flex align-items-center">
+    <a href="{{ url_for('home.index') }}" class="btn btn-outline-secondary me-3">← Volver</a>
+    <h3 class="mb-0">Inventario de Herramientas</h3>
+</div>
+<p class="text-muted">Selecciona las herramientas que necesitas y envía tu solicitud.</p>
+
+<form action="{{ url_for('tool_request.create_multi_request') }}" method="post">
+    <table class="table table-striped table-bordered align-middle" id="inventoryTable">
+        <thead class="table-light">
+            <tr>
+                <th>Seleccionar</th>
+                <th>Código</th>
+                <th>Nombre</th>
+                <th>Descripción</th>
+                <th>Categoría</th>
+                <th>Cantidad</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for t in tools %}
+            <tr>
+                <td><input type="checkbox" name="selected_tools" value="{{ t.id }}"></td>
+                <td>{{ t.code }}</td>
+                <td>{{ t.name }}</td>
+                <td>{{ t.description }}</td>
+                <td>{{ t.category.name }}</td>
+                <td>
+                    <input type="number" name="quantity_{{ t.id }}" class="form-control" min="1" max="{{ available[t.id] }}" style="width:80px;">
+                </td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+
+    <div class="d-flex justify-content-end mt-3">
+        <button type="submit" class="btn btn-primary">Enviar solicitud</button>
+    </div>
+</form>
+
+<script>
+    $('#inventoryTable').DataTable({
+        language: {
+            url: '//cdn.datatables.net/plug-ins/1.13.4/i18n/es-ES.json'
+        },
+        scrollY: '400px',
+        scrollCollapse: false,
+        paging: false,
+        searching: true,
+        info: false
+    });
+</script>
+
+{% endblock %}

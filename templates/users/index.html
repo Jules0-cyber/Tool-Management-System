@@ -1,0 +1,184 @@
+{% extends 'base.html' %}
+{% block title %}Gestión de Usuarios{% endblock %}
+
+{% block content %}
+
+<div class="d-flex justify-content-between align-items-center mb-3">
+    <div class="d-flex align-items-center">
+        <a href="{{ url_for('home.index') }}" class="btn btn-outline-secondary me-3">← Volver</a>
+        <h3 class="mb-0">Usuarios</h3>
+    </div>
+
+    <button class="btn btn-primary" id="btnAddUser">Agregar usuario</button>
+</div>
+
+<table id="usersTable" class="table table-striped table-bordered">
+    <thead class="table-light">
+        <tr>
+            <th>ID</th>
+            <th>Nombre</th>
+            <th>Correo</th>
+            <th>Rol</th>
+            <th>Acciones</th>
+        </tr>
+    </thead>
+    <tbody>
+        {% for u in users %}
+        <tr data-id="{{ u.id }}">
+            <td>{{ u.id }}</td>
+            <td class="td-name">{{ u.name }}</td>
+            <td class="td-email">{{ u.email }}</td>
+            <td class="td-role">{{ u.role }}</td>
+            <td>
+                <button class="btn btn-sm btn-outline-warning btn-edit" data-id="{{ u.id }}" data-name="{{ u.name }}"
+                    data-email="{{ u.email }}" data-role="{{ u.role }}">
+                    Editar
+                </button>
+                <button class="btn btn-sm btn-outline-danger btn-open-delete" data-id="{{ u.id }}"
+                    data-name="{{ u.name }}">
+                    Eliminar
+                </button>
+            </td>
+        </tr>
+        {% endfor %}
+    </tbody>
+</table>
+
+<dialog id="createUserDialog" style="border:none;border-radius:0.8rem;padding:0;" class="w-25">
+    <form action="{{ url_for('user.create_user') }}" method="post" class="w-100">
+        <div class="card shadow">
+            <div class="card-header bg-primary text-white">
+                <strong>Crear usuario</strong>
+            </div>
+            <div class="card-body">
+                {{ create_form.hidden_tag() }}
+                <div class="mb-3">
+                    {{ create_form.name.label(class="form-label") }}
+                    {{ create_form.name(class="form-control") }}
+                </div>
+                <div class="mb-3">
+                    {{ create_form.email.label(class="form-label") }}
+                    {{ create_form.email(class="form-control") }}
+                </div>
+                <div class="mb-3">
+                    {{ create_form.role.label(class="form-label") }}
+                    {{ create_form.role(class="form-select") }}
+                </div>
+            </div>
+            <div class="card-footer d-flex justify-content-end gap-2">
+                <button type="button" class="btn btn-secondary" id="cancelCreate">Cancelar</button>
+                <button type="submit" class="btn btn-primary">Crear</button>
+            </div>
+        </div>
+    </form>
+</dialog>
+
+<dialog id="editUserDialog" style="border:none;border-radius:0.8rem;padding:0;" class="w-25">
+    <form id="editForm" method="post" class="w-100">
+        <div class="card shadow">
+            <div class="card-header bg-success text-white">
+                <strong>Editar usuario</strong>
+            </div>
+            <div class="card-body">
+                {{ create_form.hidden_tag() }}
+                <div class="mb-3">
+                    <label for="edit-name" class="form-label">Nombre</label>
+                    <input id="edit-name" name="name" class="form-control" required>
+                </div>
+                <div class="mb-3">
+                    <label for="edit-email" class="form-label">Correo</label>
+                    <input id="edit-email" name="email" type="email" class="form-control" required>
+                </div>
+                <div class="mb-3">
+                    <label for="edit-role" class="form-label">Rol</label>
+                    <select id="edit-role" name="role" class="form-select" required>
+                        <option value="almacenista">Almacenista</option>
+                        <option value="empleado">Empleado</option>
+                    </select>
+                </div>
+            </div>
+            <div class="card-footer d-flex justify-content-end gap-2">
+                <button type="button" class="btn btn-secondary" id="cancelEdit">Cancelar</button>
+                <button type="submit" class="btn btn-success">Guardar</button>
+            </div>
+        </div>
+    </form>
+</dialog>
+
+<dialog id="confirmDeleteDialog" style="border:none;border-radius:0.8rem;padding:0;">
+    <form id="confirmDeleteForm" method="post" class="w-100">
+        <div class="card shadow">
+            <div class="card-header bg-danger text-white">
+                <strong>Confirmar eliminación</strong>
+            </div>
+            <div class="card-body">
+                {{ create_form.csrf_token }}
+                <p id="confirmDeleteMessage" class="mb-0 fs-5"></p>
+            </div>
+            <div class="card-footer d-flex justify-content-end gap-2">
+                <button type="button" class="btn btn-secondary" id="deleteCancel">Cancelar</button>
+                <button type="submit" class="btn btn-danger" id="deleteConfirm">Eliminar</button>
+            </div>
+        </div>
+    </form>
+</dialog>
+
+<script>
+    const createDialog = document.getElementById('createUserDialog');
+    const editDialog = document.getElementById('editUserDialog');
+    const confirmDialog = document.getElementById('confirmDeleteDialog');
+    const editForm = document.getElementById('editForm');
+    const confirmForm = document.getElementById('confirmDeleteForm');
+    let deleteTargetUrl = null;
+
+    $('#usersTable').DataTable({
+        language: {
+            url: '//cdn.datatables.net/plug-ins/1.13.4/i18n/es-ES.json'
+        },
+        scrollY: '400px',
+        scrollCollapse: false,
+        paging: false,
+        searching: true,
+        info: false
+    });
+
+    document.getElementById('btnAddUser').addEventListener('click', () => {
+        createDialog.showModal();
+        createDialog.querySelector('input')?.focus();
+    });
+    document.getElementById('cancelCreate').addEventListener('click', () => createDialog.close());
+
+    document.querySelectorAll('.btn-edit').forEach(btn => {
+        btn.addEventListener('click', () => {
+            document.getElementById('edit-name').value = btn.dataset.name;
+            document.getElementById('edit-email').value = btn.dataset.email;
+            document.getElementById('edit-role').value = btn.dataset.role;
+            editForm.action = `/users/${btn.dataset.id}/edit`;
+            editDialog.showModal();
+            editDialog.querySelector('input')?.focus();
+        });
+    });
+    document.getElementById('cancelEdit').addEventListener('click', () => editDialog.close());
+
+    document.querySelectorAll('.btn-open-delete').forEach(btn => {
+        btn.addEventListener('click', () => {
+            const id = btn.dataset.id;
+            const name = btn.dataset.name;
+            deleteTargetUrl = `/users/${id}/delete`;
+            document.getElementById('confirmDeleteMessage').textContent =
+                `¿Confirmas eliminar al usuario "${name}" (ID ${id})?`;
+            confirmDialog.showModal();
+            confirmDialog.querySelector('button[type="submit"]')?.focus();
+        });
+    });
+    document.getElementById('deleteCancel').addEventListener('click', () => confirmDialog.close());
+    confirmForm.addEventListener('submit', e => {
+        e.preventDefault();
+        if (deleteTargetUrl) {
+            confirmForm.action = deleteTargetUrl;
+            confirmForm.submit();
+        }
+    });
+</script>
+
+{% endblock %}

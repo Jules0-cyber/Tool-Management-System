@@ -1,0 +1,209 @@
+{% extends 'base.html' %}
+{% block title %}Inicio{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-column justify-content-center align-items-center" style="min-height: 80vh;">
+    <div class="container text-center">
+        <h3 class="fw-bold mb-2">Bienvenido, {{ first_name }}</h3>
+        <p class="text-muted">Selecciona una opción para continuar</p>
+
+        <div class="row g-4 justify-content-center">
+            {% if role == 'admin' %}
+            <div class="col-md-4">
+                <div class="card text-center border-0 shadow-sm p-4 h-100 transition"
+                    style="cursor:pointer; transition: transform 0.25s ease, box-shadow 0.25s ease;"
+                    onclick="window.location='{{ url_for('user.list_users') }}'">
+                    <div class="card-body">
+                        <div class="d-flex justify-content-center mb-3">
+                            <div class="rounded-circle bg-light d-flex align-items-center justify-content-center"
+                                style="width: 80px; height: 80px;">
+                                <i class="bi bi-people display-6 text-danger"></i>
+                            </div>
+                        </div>
+                        <h5 class="fw-semibold mb-2">Gestionar Usuarios</h5>
+                        <p class="text-muted small mb-0">Total registrados: {{ user_count }}</p>
+                    </div>
+                </div>
+            </div>
+
+            <div class="col-md-4">
+                <div class="card text-center border-0 shadow-sm p-4 h-100 transition"
+                    style="cursor:pointer; transition: transform 0.25s ease, box-shadow 0.25s ease;"
+                    onclick="window.location='{{ url_for('category.list_categories') }}'">
+                    <div class="card-body">
+                        <div class="d-flex justify-content-center mb-3">
+                            <div class="rounded-circle bg-light d-flex align-items-center justify-content-center"
+                                style="width: 80px; height: 80px;">
+                                <i class="bi bi-tags display-6 text-warning"></i>
+                            </div>
+                        </div>
+                        <h5 class="fw-semibold mb-2">Gestionar Categorías</h5>
+                        <p class="text-muted small mb-0">Total: {{ category_count }}</p>
+                    </div>
+                </div>
+            </div>
+
+            <div class="w-100"></div>
+
+            <div class="col-md-4">
+                <div class="card text-center border-0 shadow-sm p-4 h-100 transition"
+                    style="cursor:pointer; transition: transform 0.25s ease, box-shadow 0.25s ease;"
+                    onclick="window.location='{{ url_for('tool_type.list_tools') }}'">
+                    <div class="card-body">
+                        <div class="d-flex justify-content-center mb-3">
+                            <div class="rounded-circle bg-light d-flex align-items-center justify-content-center"
+                                style="width: 80px; height: 80px;">
+                                <i class="bi bi-hammer display-6 text-primary"></i>
+                            </div>
+                        </div>
+                        <h5 class="fw-semibold mb-2">Gestionar Herramientas</h5>
+                        <p class="text-muted small mb-0">{{ in_use }} en uso / {{ tool_count }} tipos registrados</p>
+                    </div>
+                </div>
+            </div>
+
+            <div class="col-md-4">
+                <div class="card text-center border-0 shadow-sm p-4 h-100 transition"
+                    style="cursor:pointer; transition: transform 0.25s ease, box-shadow 0.25s ease;"
+                    onclick="window.location='{{ url_for('tool_request.list_requests') }}'">
+                    <div class="card-body">
+                        <div class="d-flex justify-content-center mb-3">
+                            <div class="rounded-circle bg-light d-flex align-items-center justify-content-center"
+                                style="width: 80px; height: 80px;">
+                                <i class="bi bi-inboxes display-6 text-warning"></i>
+                            </div>
+                        </div>
+                        <h5 class="fw-semibold mb-2">Solicitudes de empleados</h5>
+                        <p class="text-muted small mb-0">
+                            Total de solicitudes: {{ total_requests }}
+                        </p>
+                    </div>
+                </div>
+            </div>
+
+            {% elif role == 'almacenista' %}
+            <div class="col-md-4">
+                <div class="card text-center border-0 shadow-sm p-4 h-100 transition"
+                    style="cursor:pointer; transition: transform 0.25s ease, box-shadow 0.25s ease;"
+                    onclick="window.location='{{ url_for('category.list_categories') }}'">
+                    <div class="card-body">
+                        <div class="d-flex justify-content-center mb-3">
+                            <div class="rounded-circle bg-light d-flex align-items-center justify-content-center"
+                                style="width: 80px; height: 80px;">
+                                <i class="bi bi-tags display-6 text-warning"></i>
+                            </div>
+                        </div>
+                        <h5 class="fw-semibold mb-2">Gestionar Categorías</h5>
+                        <p class="text-muted small mb-0">Total: {{ category_count }}</p>
+                    </div>
+                </div>
+            </div>
+
+            <div class="col-md-4">
+                <div class="card text-center border-0 shadow-sm p-4 h-100 transition"
+                    style="cursor:pointer; transition: transform 0.25s ease, box-shadow 0.25s ease;"
+                    onclick="window.location='{{ url_for('tool_type.list_tools') }}'">
+                    <div class="card-body">
+                        <div class="d-flex justify-content-center mb-3">
+                            <div class="rounded-circle bg-light d-flex align-items-center justify-content-center"
+                                style="width: 80px; height: 80px;">
+                                <i class="bi bi-hammer display-6 text-primary"></i>
+                            </div>
+                        </div>
+                        <h5 class="fw-semibold mb-2">Gestionar Herramientas</h5>
+                        <p class="text-muted small mb-0">{{ in_use }} en uso / {{ tool_count }} tipos registrados</p>
+                    </div>
+                </div>
+            </div>
+
+            <div class="col-md-4">
+                <div class="card text-center border-0 shadow-sm p-4 h-100 transition"
+                    style="cursor:pointer; transition: transform 0.25s ease, box-shadow 0.25s ease;"
+                    onclick="window.location='{{ url_for('tool_request.list_requests') }}'">
+                    <div class="card-body">
+                        <div class="d-flex justify-content-center mb-3">
+                            <div class="rounded-circle bg-light d-flex align-items-center justify-content-center"
+                                style="width: 80px; height: 80px;">
+                                <i class="bi bi-inboxes display-6 text-warning"></i>
+                            </div>
+                        </div>
+                        <h5 class="fw-semibold mb-2">Solicitudes de empleados</h5>
+                        <p class="text-muted small mb-0">
+                            Pendientes por revisar: {{ pending_requests }}
+                        </p>
+                    </div>
+                </div>
+            </div>
+
+            {% elif role == 'empleado' %}
+            <div class="col-md-4">
+                <div class="card text-center border-0 shadow-sm p-4 h-100 transition"
+                    style="cursor:pointer; transition: transform 0.25s ease, box-shadow 0.25s ease;"
+                    onclick="window.location='{{ url_for('tool_type.list_tools') }}'">
+                    <div class="card-body">
+                        <div class="d-flex justify-content-center mb-3">
+                            <div class="rounded-circle bg-light d-flex align-items-center justify-content-center"
+                                style="width: 80px; height: 80px;">
+                                <i class="bi bi-tools display-6 text-primary"></i>
+                            </div>
+                        </div>
+                        <h5 class="fw-semibold mb-2">Ver herramientas disponibles</h5>
+                        <p class="text-muted small mb-0">{{ available }} disponibles</p>
+                    </div>
+                </div>
+            </div>
+
+            <div class="col-md-4">
+                <div class="card text-center border-0 shadow-sm p-4 h-100 transition"
+                    style="cursor:pointer; transition: transform 0.25s ease; box-shadow 0.25s ease;"
+                    onclick="window.location='{{ url_for('tool_request.list_requests') }}'">
+                    <div class="card-body">
+                        <div class="d-flex justify-content-center mb-3">
+                            <div class="rounded-circle bg-light d-flex align-items-center justify-content-center"
+                                style="width: 80px; height: 80px;">
+                                <i class="bi bi-journal-text display-6 text-primary"></i>
+                            </div>
+                        </div>
+                        <h5 class="fw-semibold mb-2">Mis solicitudes</h5>
+                        <p class="text-muted small mb-0">
+                            Activas: {{ active_requests }} / Total: {{ total_requests }}
+                        </p>
+                    </div>
+                </div>
+            </div>
+
+            <div class="col-md-4">
+                <div class="card text-center border-0 shadow-sm p-4 h-100 transition"
+                    style="cursor:pointer; transition: transform 0.25s ease, box-shadow 0.25s ease;"
+                    onclick="window.location='{{ url_for('tool_unit.my_tools') }}'">
+                    <div class="card-body">
+                        <div class="d-flex justify-content-center mb-3">
+                            <div class="rounded-circle bg-light d-flex align-items-center justify-content-center"
+                                style="width: 80px; height: 80px;">
+                                <i class="bi bi-box-seam display-6 text-success"></i>
+                            </div>
+                        </div>
+                        <h5 class="fw-semibold mb-2">Mis herramientas</h5>
+                        <p class="text-muted small mb-0">{{ my_tools }} asignadas</p>
+                    </div>
+                </div>
+            </div>
+            {% endif %}
+
+        </div>
+    </div>
+</div>
+
+<script>
+    document.querySelectorAll('.card.transition').forEach(card => {
+        card.addEventListener('mouseenter', () => {
+            card.style.transform = 'scale(1.04)';
+            card.style.boxShadow = '0 0.75rem 1.5rem rgba(0,0,0,0.15)';
+        });
+        card.addEventListener('mouseleave', () => {
+            card.style.transform = 'scale(1)';
+            card.style.boxShadow = '0 0.25rem 0.5rem rgba(0,0,0,0.1)';
+        });
+    });
+</script>
+{% endblock %}

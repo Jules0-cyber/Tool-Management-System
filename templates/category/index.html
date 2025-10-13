@@ -1,0 +1,173 @@
+{% extends 'base.html' %}
+{% block title %}Gestión de Categorías{% endblock %}
+
+{% block content %}
+
+<div class="d-flex justify-content-between align-items-center mb-3">
+    <div class="d-flex align-items-center">
+        <a href="{{ url_for('home.index') }}" class="btn btn-outline-secondary me-3">← Volver</a>
+        <h3 class="mb-0">Gestión de Categorías</h3>
+    </div>
+
+    {% if role in ['admin', 'almacenista'] %}
+    <button class="btn btn-primary" id="btnAddCategory">Agregar categoría</button>
+    {% endif %}
+</div>
+
+<table id="categoriesTable" class="table table-striped table-bordered align-middle">
+    <thead class="table-light">
+        <tr>
+            <th>ID</th>
+            <th>Nombre</th>
+            <th>Descripción</th>
+            <th>Acciones</th>
+        </tr>
+    </thead>
+    <tbody>
+        {% for cat in categories %}
+        <tr>
+            <td>{{ cat.id }}</td>
+            <td>{{ cat.name }}</td>
+            <td>{{ cat.description or '' }}</td>
+            <td>
+                {% if role in ['admin', 'almacenista'] %}
+                <button class="btn btn-sm btn-outline-success btn-edit" data-id="{{ cat.id }}"
+                    data-name="{{ cat.name }}" data-description="{{ cat.description }}">
+                    Editar
+                </button>
+                <button class="btn btn-sm btn-outline-danger btn-open-delete" data-id="{{ cat.id }}"
+                    data-name="{{ cat.name }}">
+                    Eliminar
+                </button>
+                {% else %}
+                <span class="text-muted">Sin permisos</span>
+                {% endif %}
+            </td>
+        </tr>
+        {% endfor %}
+    </tbody>
+</table>
+
+<dialog id="createCategoryDialog" class="w-25" style="border:none;border-radius:0.8rem;padding:0;">
+    <form action="{{ url_for('category.create_category') }}" method="post" class="w-100">
+        <div class="card shadow">
+            <div class="card-header bg-primary text-white">
+                <strong>Nueva categoría</strong>
+            </div>
+            <div class="card-body">
+                <div class="mb-3">
+                    <label class="form-label">Nombre</label>
+                    <input type="text" name="name" class="form-control" required>
+                </div>
+                <div class="mb-3">
+                    <label class="form-label">Descripción</label>
+                    <textarea name="description" class="form-control" rows="3" style="resize: none;"></textarea>
+                </div>
+            </div>
+            <div class="card-footer d-flex justify-content-end gap-2">
+                <button type="button" class="btn btn-secondary" id="cancelCreate">Cancelar</button>
+                <button type="submit" class="btn btn-primary">Guardar</button>
+            </div>
+        </div>
+    </form>
+</dialog>
+
+<dialog id="editCategoryDialog" class="w-25" style="border:none;border-radius:0.8rem;padding:0;">
+    <form id="editCategoryForm" method="post" class="w-100">
+        <div class="card shadow">
+            <div class="card-header bg-success text-white">
+                <strong>Editar categoría</strong>
+            </div>
+            <div class="card-body">
+                <div class="mb-3">
+                    <label class="form-label">Nombre</label>
+                    <input type="text" id="edit-name" name="name" class="form-control" required>
+                </div>
+                <div class="mb-3">
+                    <label class="form-label">Descripción</label>
+                    <textarea name="description" id="edit-description" class="form-control" rows="3" style="resize: none;"></textarea>
+                </div>
+            </div>
+            <div class="card-footer d-flex justify-content-end gap-2">
+                <button type="button" class="btn btn-secondary" id="cancelEdit">Cancelar</button>
+                <button type="submit" class="btn btn-success">Guardar</button>
+            </div>
+        </div>
+    </form>
+</dialog>
+
+<dialog id="confirmDeleteDialog" style="border:none;border-radius:0.8rem;padding:0;">
+    <form id="confirmDeleteForm" method="post" class="w-100">
+        <div class="card shadow">
+            <div class="card-header bg-danger text-white">
+                <strong>Confirmar eliminación</strong>
+            </div>
+            <div class="card-body">
+                <p id="confirmDeleteMessage" class="mb-0 fs-5"></p>
+            </div>
+            <div class="card-footer d-flex justify-content-end gap-2">
+                <button type="button" class="btn btn-secondary" id="deleteCancel">Cancelar</button>
+                <button type="submit" class="btn btn-danger" id="deleteConfirm">Eliminar</button>
+            </div>
+        </div>
+    </form>
+</dialog>
+
+<script>
+    const createDialog = document.getElementById('createCategoryDialog');
+    const editDialog = document.getElementById('editCategoryDialog');
+    const confirmDialog = document.getElementById('confirmDeleteDialog');
+    const editForm = document.getElementById('editCategoryForm');
+    const confirmForm = document.getElementById('confirmDeleteForm');
+    let deleteTargetUrl = null;
+
+    $('#categoriesTable').DataTable({
+        language: {
+            url: '//cdn.datatables.net/plug-ins/1.13.4/i18n/es-ES.json'
+        },
+        scrollY: '400px',
+        scrollCollapse: false,
+        paging: false,
+        searching: true,
+        info: false
+    });
+
+    document.getElementById('btnAddCategory')?.addEventListener('click', () => {
+        createDialog.showModal();
+        createDialog.querySelector('input')?.focus();
+    });
+    document.getElementById('cancelCreate').addEventListener('click', () => createDialog.close());
+
+    document.querySelectorAll('.btn-edit').forEach(btn => {
+        btn.addEventListener('click', () => {
+            document.getElementById('edit-name').value = btn.dataset.name;
+            document.getElementById('edit-description').value = btn.dataset.description || '';
+            editForm.action = `/categories/${btn.dataset.id}/edit`;
+            editDialog.showModal();
+            editDialog.querySelector('input')?.focus();
+        });
+    });
+    document.getElementById('cancelEdit').addEventListener('click', () => editDialog.close());
+
+    document.querySelectorAll('.btn-open-delete').forEach(btn => {
+        btn.addEventListener('click', () => {
+            const id = btn.dataset.id;
+            const name = btn.dataset.name;
+            deleteTargetUrl = `/categories/${id}/delete`;
+            document.getElementById('confirmDeleteMessage').textContent =
+                `¿Confirmas eliminar la categoría "${name}" (ID ${id})?`;
+            confirmDialog.showModal();
+            confirmDialog.querySelector('button[type="submit"]')?.focus();
+        });
+    });
+    document.getElementById('deleteCancel').addEventListener('click', () => confirmDialog.close());
+    confirmForm.addEventListener('submit', e => {
+        e.preventDefault();
+        if (deleteTargetUrl) {
+            confirmForm.action = deleteTargetUrl;
+            confirmForm.submit();
+        }
+    });
+</script>
+
+{% endblock %}

@@ -1,0 +1,218 @@
+{% extends 'base.html' %}
+{% block title %}Gestión de Herramientas{% endblock %}
+
+{% block content %}
+
+<div class="d-flex justify-content-between align-items-center mb-3">
+    <div class="d-flex align-items-center">
+        <a href="{{ url_for('home.index') }}" class="btn btn-outline-secondary me-3">← Volver</a>
+        <h3 class="mb-0">Gestión de Herramientas</h3>
+    </div>
+
+    {% if role in ['admin', 'almacenista'] %}
+    <div class="d-flex gap-2">
+        <button class="btn btn-primary" id="btnAddTool">
+            <i class="bi bi-plus-circle"></i> Agregar herramienta
+        </button>
+        <a href="{{ url_for('home.export_inventory_route') }}" class="btn btn-success">
+            <i class="bi bi-file-earmark-excel"></i> Exportar Inventario
+        </a>
+    </div>
+    {% endif %}
+</div>
+
+<table id="toolsTable" class="table table-striped table-bordered align-middle">
+    <thead class="table-light">
+        <tr>
+            <th>ID</th>
+            <th>Código</th>
+            <th>Nombre</th>
+            <th>Descripción</th>
+            <th>Categoría</th>
+            <th>Acciones</th>
+        </tr>
+    </thead>
+    <tbody>
+        {% for tool in tools %}
+        <tr>
+            <td>{{ tool.id }}</td>
+            <td>{{ tool.code }}</td>
+            <td>{{ tool.name }}</td>
+            <td>{{ tool.description }}</td>
+            <td>{{ tool.category.name if tool.category else 'Sin categoría' }}</td>
+            <td>
+                <a href="{{ url_for('tool_unit.list_units', tool_type_id=tool.id) }}"
+                    class="btn btn-sm btn-outline-secondary">Ver unidades</a>
+                {% if role in ['admin', 'almacenista'] %}
+                <button class="btn btn-sm btn-outline-success btn-edit" data-id="{{ tool.id }}"
+                    data-code="{{ tool.code }}" data-name="{{ tool.name }}" data-description="{{ tool.description }}"
+                    data-category="{{ tool.category_id }}">
+                    Editar
+                </button>
+                <button class="btn btn-sm btn-outline-danger btn-open-delete" data-id="{{ tool.id }}"
+                    data-name="{{ tool.name }}">
+                    Eliminar
+                </button>
+                {% else %}
+                <span class="text-muted">Sin permisos</span>
+                {% endif %}
+            </td>
+        </tr>
+        {% endfor %}
+    </tbody>
+</table>
+
+<dialog id="createToolDialog" class="w-50" style="border:none;border-radius:0.8rem;padding:0;">
+    <form action="{{ url_for('tool_type.create_tool') }}" method="post" class="w-100">
+        <div class="card shadow">
+            <div class="card-header bg-primary text-white">
+                <strong>Nueva herramienta</strong>
+            </div>
+            <div class="card-body">
+                <div class="mb-3">
+                    <label class="form-label">Código</label>
+                    <input type="text" name="code" class="form-control" required>
+                </div>
+                <div class="mb-3">
+                    <label class="form-label">Nombre</label>
+                    <input type="text" name="name" class="form-control" required>
+                </div>
+                <div class="mb-3">
+                    <label class="form-label">Descripción</label>
+                    <textarea name="description" class="form-control" rows="3" style="resize: none;"></textarea>
+                </div>
+                <div class="mb-3">
+                    <label class="form-label">Categoría</label>
+                    <select name="category_id" class="form-select" required>
+                        <option value="" disabled selected>Seleccione una categoría</option>
+                        {% for c in categories %}
+                        <option value="{{ c.id }}">{{ c.name }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="mb-3">
+                    <label class="form-label">Cantidad</label>
+                    <input type="number" name="cuantity" class="form-control" placeholder="Por defecto: 0" min="0">
+                </div>
+            </div>
+            <div class="card-footer d-flex justify-content-end gap-2">
+                <button type="button" class="btn btn-secondary" id="cancelCreate">Cancelar</button>
+                <button type="submit" class="btn btn-primary">Guardar</button>
+            </div>
+        </div>
+    </form>
+</dialog>
+
+<dialog id="editToolDialog" class="w-25" style="border:none;border-radius:0.8rem;padding:0;">
+    <form id="editToolForm" method="post" class="w-100">
+        <div class="card shadow">
+            <div class="card-header bg-success text-white">
+                <strong>Editar herramienta</strong>
+            </div>
+            <div class="card-body">
+                <div class="mb-3">
+                    <label class="form-label">Código</label>
+                    <input type="text" id="edit-code" name="code" class="form-control" required>
+                </div>
+                <div class="mb-3">
+                    <label class="form-label">Nombre</label>
+                    <input type="text" id="edit-name" name="name" class="form-control" required>
+                </div>
+                <div class="mb-3">
+                    <label class="form-label">Descripción</label>
+                    <textarea name="description" id="edit-description" class="form-control" rows="3" style="resize: none;"></textarea>
+                </div>
+                <div class="mb-3">
+                    <label class="form-label">Categoría</label>
+                    <select id="edit-category" name="category_id" class="form-select" required>
+                        {% for c in categories %}
+                        <option value="{{ c.id }}">{{ c.name }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+            </div>
+            <div class="card-footer d-flex justify-content-end gap-2">
+                <button type="button" class="btn btn-secondary" id="cancelEdit">Cancelar</button>
+                <button type="submit" class="btn btn-success">Guardar</button>
+            </div>
+        </div>
+    </form>
+</dialog>
+
+<dialog id="confirmDeleteDialog" style="border:none;border-radius:0.8rem;padding:0;">
+    <form id="confirmDeleteForm" method="post" class="w-100">
+        <div class="card shadow">
+            <div class="card-header bg-danger text-white">
+                <strong>Confirmar eliminación</strong>
+            </div>
+            <div class="card-body">
+                <p id="confirmDeleteMessage" class="mb-0 fs-5"></p>
+            </div>
+            <div class="card-footer d-flex justify-content-end gap-2">
+                <button type="button" class="btn btn-secondary" id="deleteCancel">Cancelar</button>
+                <button type="submit" class="btn btn-danger" id="deleteConfirm">Eliminar</button>
+            </div>
+        </div>
+    </form>
+</dialog>
+
+<script>
+    const createDialog = document.getElementById('createToolDialog');
+    const editDialog = document.getElementById('editToolDialog');
+    const confirmDialog = document.getElementById('confirmDeleteDialog');
+    const editForm = document.getElementById('editToolForm');
+    const confirmForm = document.getElementById('confirmDeleteForm');
+    let deleteTargetUrl = null;
+
+    $('#toolsTable').DataTable({
+        language: {
+            url: '//cdn.datatables.net/plug-ins/1.13.4/i18n/es-ES.json'
+        },
+        scrollY: '400px',
+        scrollCollapse: false,
+        paging: false,
+        searching: true,
+        info: false
+    });
+
+    document.getElementById('btnAddTool')?.addEventListener('click', () => {
+        createDialog.showModal();
+        createDialog.querySelector('input')?.focus();
+    });
+    document.getElementById('cancelCreate').addEventListener('click', () => createDialog.close());
+
+    document.querySelectorAll('.btn-edit').forEach(btn => {
+        btn.addEventListener('click', () => {
+            document.getElementById('edit-code').value = btn.dataset.code;
+            document.getElementById('edit-name').value = btn.dataset.name;
+            document.getElementById('edit-description').value = btn.dataset.description;
+            document.getElementById('edit-category').value = btn.dataset.category;
+            editForm.action = `/tools/${btn.dataset.id}/edit`;
+            editDialog.showModal();
+            editDialog.querySelector('input')?.focus();
+        });
+    });
+    document.getElementById('cancelEdit').addEventListener('click', () => editDialog.close());
+
+    document.querySelectorAll('.btn-open-delete').forEach(btn => {
+        btn.addEventListener('click', () => {
+            const id = btn.dataset.id;
+            const name = btn.dataset.name;
+            deleteTargetUrl = `/tools/${id}/delete`;
+            document.getElementById('confirmDeleteMessage').textContent =
+                `¿Confirmas eliminar la herramienta "${name}" (ID ${id})?`;
+            confirmDialog.showModal();
+            confirmDialog.querySelector('button[type="submit"]')?.focus();
+        });
+    });
+    document.getElementById('deleteCancel').addEventListener('click', () => confirmDialog.close());
+    confirmForm.addEventListener('submit', e => {
+        e.preventDefault();
+        if (deleteTargetUrl) {
+            confirmForm.action = deleteTargetUrl;
+            confirmForm.submit();
+        }
+    });
+</script>
+
+{% endblock %}

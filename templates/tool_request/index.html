@@ -1,0 +1,125 @@
+{% extends 'base.html' %}
+{% block title %}Solicitudes de Herramientas{% endblock %}
+
+{% block content %}
+
+<div class="d-flex justify-content-between align-items-center mb-3">
+    <div class="d-flex align-items-center mb-3">
+        <a href="{{ url_for('home.index') }}" class="btn btn-outline-secondary me-3">← Volver</a>
+        <h3 class="mb-0">Solicitudes de Herramientas</h3>
+    </div>
+
+    {% if role == 'empleado' %}
+    <button class="btn btn-primary" id="btnAddRequest">Nueva solicitud</button>
+    {% endif %}
+</div>
+
+<table id="reqTable" class="table table-striped table-bordered align-middle">
+    <thead class="table-light">
+        <tr>
+            <th>ID</th>
+            <th>Fecha</th>
+            <th>Empleado</th>
+            <th>Estado</th>
+            <th>Tipo</th>
+            <th>Detalles</th>
+            <th>Acciones</th>
+        </tr>
+    </thead>
+    <tbody>
+        {% for r in requests %}
+        <tr>
+            <td>{{ r.id }}</td>
+            <td>{{ r.date.strftime('%Y-%m-%d %H:%M') }}</td>
+            <td>{{ r.employee.name }}</td>
+            <td>
+                <span class="
+                {% if r.status == 'pendiente' %}text-warning
+                {% elif r.status == 'aprobada' %}text-success
+                {% elif r.status == 'rechazada' %}text-danger
+                {% endif %}
+                ">{{ r.status|capitalize }}</span>
+            </td>
+            <td>{{ r.type|capitalize }}</td>
+            <td>
+                {% for d in r.details %}
+                {{ d.tool_type.name }} (x{{ d.quantity }})<br>
+                {% endfor %}
+            </td>
+            <td>
+                {% if role in ['admin', 'almacenista'] and r.status == 'pendiente' %}
+                {% if r.type == 'prestamo' %}
+                <form action="{{ url_for('tool_request.approve_request', req_id=r.id) }}" method="post" class="d-inline">
+                    <button class="btn btn-sm btn-success">Aprobar</button>
+                </form>
+                <form action="{{ url_for('tool_request.reject_request', req_id=r.id) }}" method="post" class="d-inline">
+                    <button class="btn btn-sm btn-danger">Rechazar</button>
+                </form>
+
+                {% elif r.type == 'devolucion' %}
+                <form action="{{ url_for('tool_request.confirm_return', req_id=r.id) }}" method="post" class="d-inline">
+                    <button class="btn btn-sm btn-success">Confirmar devolución</button>
+                </form>
+                <form action="{{ url_for('tool_request.reject_return', req_id=r.id) }}" method="post" class="d-inline">
+                    <button class="btn btn-sm btn-danger">Marcar como no devuelto</button>
+                </form>
+                {% endif %}
+                {% elif role == 'empleado' and r.employee_id == current_user.id and r.status == 'pendiente' %}
+                <form action="{{ url_for('tool_request.cancel_request', req_id=r.id) }}" method="post" class="d-inline">
+                    <button class="btn btn-sm btn-outline-danger">Cancelar</button>
+                </form>
+                {% else %}
+                <span class="text-muted">Sin acciones</span>
+                {% endif %}
+            </td>
+        </tr>
+        {% endfor %}
+    </tbody>
+</table>
+
+<dialog id="createRequestDialog" class="w-25" style="border:none;border-radius:0.8rem;padding:0;">
+    <form action="{{ url_for('tool_request.create_request') }}" method="post" class="w-100">
+        <div class="card shadow">
+            <div class="card-header bg-primary text-white">
+                <strong>Nueva Solicitud</strong>
+            </div>
+            <div class="card-body">
+                <div class="mb-3">
+                    <label class="form-label">Herramienta</label>
+                    <select name="tool_type_id" class="form-select" required>
+                        {% for t in tool_types %}
+                        <option value="{{ t.id }}">{{ t.name }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="mb-3">
+                    <label class="form-label">Cantidad</label>
+                    <input type="number" name="quantity" class="form-control" min="1" required>
+                </div>
+            </div>
+            <div class="card-footer d-flex justify-content-end gap-2">
+                <button type="button" class="btn btn-secondary" id="cancelRequest">Cancelar</button>
+                <button type="submit" class="btn btn-primary">Enviar</button>
+            </div>
+        </div>
+    </form>
+</dialog>
+
+<script>
+    $('#reqTable').DataTable({
+        language: {
+            url: '//cdn.datatables.net/plug-ins/1.13.4/i18n/es-ES.json'
+        },
+        scrollY: '400px',
+        scrollCollapse: false,
+        paging: false,
+        searching: true,
+        info: false
+    });
+
+    const dialog = document.getElementById('createRequestDialog');
+    document.getElementById('btnAddRequest')?.addEventListener('click', () => dialog.showModal());
+    document.getElementById('cancelRequest')?.addEventListener('click', () => dialog.close());
+</script>
+
+{% endblock %}

@@ -1,4 +1,5 @@
 from datetime import datetime
+
 from database import db
 
 
@@ -8,6 +9,7 @@ class ToolRequest(db.Model):
     id = db.Column(db.Integer, primary_key=True)
     date = db.Column(db.DateTime, default=datetime.now)
     status = db.Column(db.String(20), default="pendiente")
+    type = db.Column(db.String(20), default="prestamo")
 
     employee_id = db.Column(db.Integer, db.ForeignKey("users.id"), nullable=False)
     employee = db.relationship("User", back_populates="requests")

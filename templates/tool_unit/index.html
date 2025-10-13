@@ -1,0 +1,161 @@
+{% extends 'base.html' %}
+{% block title %}Gestión de Unidades{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-3">
+    <div class="d-flex align-items-center">
+        <a href="{{ url_for('tool_type.list_tools') }}" class="btn btn-outline-secondary me-3">← Volver</a>
+        <h3 class="mb-0">Unidades de {{ tool_type.name }}</h3>
+    </div>
+
+    {% if role in ['admin', 'almacenista'] %}
+    <div class="d-flex gap-2">
+        <button class="btn btn-primary" id="btnAddUnit">Agregar unidades</button>
+        <button class="btn btn-outline-danger" id="btnDeleteByState">Eliminar por estado</button>
+        <form action="{{ url_for('tool_unit.move_damaged_to_maintenance', tool_type_id=tool_type.id) }}" method="post"
+            class="d-inline">
+            <button class="btn btn-outline-warning" type="submit">Mover dañadas a mantenimiento</button>
+        </form>
+    </div>
+    {% endif %}
+</div>
+
+<table id="unitsTable" class="table table-striped table-bordered align-middle">
+    <thead class="table-light">
+        <tr>
+            <th>ID</th>
+            <th>Fecha de compra</th>
+            <th>Herramienta</th>
+            <th>Estado</th>
+            <th>Asignada a</th>
+            <th>Acción</th>
+        </tr>
+    </thead>
+    <tbody>
+        {% for u in units %}
+        <tr>
+            <td>{{ u.id }}</td>
+            <td>{{ u.purchase_date }}</td>
+            <td>{{ u.type.name if u.type else 'Sin tipo' }}</td>
+            <td>
+                <span class="{% if u.state == 'disponible' %}text-success
+                              {% elif u.state == 'en uso' %}text-primary
+                              {% elif u.state == 'dañada' %}text-warning
+                              {% elif u.state == 'en mantenimiento' %}text-info
+                              {% elif u.state == 'perdida/robada' %}text-danger{% endif %} fw-semibold">
+                    {{ u.state|capitalize }}
+                </span>
+            </td>
+            <td>{{ u.assigned_to.name if u.assigned_to else '-' }}</td>
+            <td>
+                {% if role in ['admin', 'almacenista'] %}
+                <form action="{{ url_for('tool_unit.update_state', unit_id=u.id, tool_type_id=tool_type.id) }}"
+                    method="post" class="d-inline">
+                    <select name="state" class="form-select form-select-sm d-inline w-auto me-2">
+                        {% if u.state == 'disponible' %}
+                        <option value="disponible">Disponible</option>
+                        <option value="en mantenimiento">En mantenimiento</option>
+                        <option value="dañada">Dañada</option>
+                        <option value="perdida/robada">Perdida/robada</option>
+
+                        {% elif u.state == 'en mantenimiento' %}
+                        <option value="marcar_como_reparada">Marcar como reparada</option>
+                        <option value="marcar_como_irreparable">Marcar como irreparable</option>
+
+                        {% elif u.state == 'perdida/robada' %}
+                        <option value="marcar_como_encontrada">Marcar como encontrada</option>
+                        <option value="confirmar_eliminacion">Confirmar eliminación</option>
+
+                        {% elif u.state == 'dañada' %}
+                        <option value="en mantenimiento">Enviar a mantenimiento</option>
+                        <option value="marcar_como_irreparable">Marcar como irreparable</option>
+
+                        {% elif u.state == 'devuelta' %}
+                        <option value="confirmar_devolucion">Confirmar devolución</option>
+                        <option value="marcar_no_devuelto">Marcar como no devuelto</option>
+
+                        {% elif u.state == 'en uso' %}
+                        <option disabled>En uso (sin acciones disponibles)</option>
+                        {% endif %}
+                    </select>
+                    {% if u.state != 'en uso' %}
+                    <button class="btn btn-sm btn-outline-success">Actualizar</button>
+                    {% endif %}
+                </form>
+                {% endif %}
+            </td>
+        </tr>
+        {% endfor %}
+    </tbody>
+</table>
+
+<dialog id="createUnitDialog" class="w-25" style="border:none;border-radius:0.8rem;padding:0;">
+    <form action="{{ url_for('tool_unit.create_unit', tool_type_id=tool_type.id) }}" method="post" class="w-100">
+        <div class="card shadow">
+            <div class="card-header bg-primary text-white">
+                <strong>Nuevas unidades</strong>
+            </div>
+            <div class="card-body">
+                <p class="text-muted">
+                    Se crearán unidades del tipo <strong>{{ tool_type.name }}</strong> en estado
+                    <strong>disponible</strong>.
+                </p>
+                <div class="mb-3">
+                    <label class="form-label">Cantidad de unidades a crear</label>
+                    <input type="number" name="quantity" class="form-control" min="1" value="1" required>
+                </div>
+            </div>
+            <div class="card-footer d-flex justify-content-end gap-2">
+                <button type="button" class="btn btn-secondary" id="cancelCreate">Cancelar</button>
+                <button type="submit" class="btn btn-primary">Crear</button>
+            </div>
+        </div>
+    </form>
+</dialog>
+
+<dialog id="deleteByStateDialog" class="w-25" style="border:none;border-radius:0.8rem;padding:0;">
+    <form action="{{ url_for('tool_unit.delete_by_state', tool_type_id=tool_type.id) }}" method="post" class="w-100">
+        <div class="card shadow">
+            <div class="card-header bg-danger text-white">
+                <strong>Eliminar unidades por estado</strong>
+            </div>
+            <div class="card-body">
+                <p class="text-muted">
+                    Solo puedes eliminar unidades en estado <strong>dañada</strong> o
+                    <strong>perdida/robada</strong>.
+                </p>
+                <div class="mb-3">
+                    <label class="form-label">Selecciona el estado a eliminar</label>
+                    <select name="state" class="form-select" required>
+                        <option value="dañada">Dañada</option>
+                        <option value="perdida/robada">Perdida/robada</option>
+                    </select>
+                </div>
+            </div>
+            <div class="card-footer d-flex justify-content-end gap-2">
+                <button type="button" class="btn btn-secondary" id="cancelDeleteByState">Cancelar</button>
+                <button type="submit" class="btn btn-danger">Eliminar</button>
+            </div>
+        </div>
+    </form>
+</dialog>
+
+<script>
+    $('#unitsTable').DataTable({
+        language: { url: '//cdn.datatables.net/plug-ins/1.13.4/i18n/es-ES.json' },
+        scrollY: '400px',
+        paging: false,
+        searching: true,
+        info: false
+    });
+
+    const createDialog = document.getElementById('createUnitDialog');
+    document.getElementById('btnAddUnit')?.addEventListener('click', () => createDialog.showModal());
+    document.getElementById('cancelCreate').addEventListener('click', () => createDialog.close());
+
+    const deleteDialog = document.getElementById('deleteByStateDialog');
+    document.getElementById('btnDeleteByState')?.addEventListener('click', () => deleteDialog.showModal());
+    document.getElementById('cancelDeleteByState').addEventListener('click', () => deleteDialog.close());
+</script>
+
+{% endblock %}
