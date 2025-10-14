@@ -105,15 +105,26 @@ def edit_tool(tool_id):
 @role_required('admin', 'almacenista')
 def delete_tool(tool_id):
     tool = ToolType.query.get_or_404(tool_id)
+    
+    units_in_use = ToolUnit.query.filter_by(
+        tool_type_id=tool_id, 
+        state='en uso'
+    ).count()
+    
+    if units_in_use > 0:
+        flash(f"No se puede eliminar '{tool.name}' porque tiene {units_in_use} unidad(es) en uso. Deben ser devueltas primero.", "danger")
+        return redirect(url_for('tool_type.list_tools'))
+    
+    ToolUnit.query.filter_by(tool_type_id=tool_id).delete()
+    
+    db.session.add(Movement(
+        action="eliminación herramienta",
+        description=f"'{tool.name}' y todas sus unidades eliminadas por {current_user.name}",
+        user_id=current_user.id
+    ))
+    
     db.session.delete(tool)
     db.session.commit()
 
-    db.session.add(Movement(
-        action="eliminación herramienta",
-        description=f"'{tool.name}' eliminada por {current_user.name}",
-        user_id=current_user.id
-    ))
-    db.session.commit()
-
-    flash("Herramienta eliminada correctamente.", "success")
+    flash(f"Herramienta '{tool.name}' y todas sus unidades eliminadas correctamente.", "success")
     return redirect(url_for('tool_type.list_tools'))
