@@ -13,7 +13,7 @@ login_manager = LoginManager()
 
 @login_manager.user_loader
 def load_user(user_id):
-    return User.query.get(int(user_id))
+    return db.session.get(User, int(user_id))
 
 
 @auth_bp.route('/login', methods=['GET', 'POST'])
@@ -60,7 +60,7 @@ def logout():
 @login_required
 def create_password():
     form = CreatePasswordForm()
-    
+
     if current_user.password:
         return redirect(url_for('home.index'))
 
